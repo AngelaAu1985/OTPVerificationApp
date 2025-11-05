@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Secure OTP Verification</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+  <style>
+    :root {
+      --primary: #1976d2;
+      --success: #4caf50;
+      --error: #f44336;
+      --warning: #ff9800;
+      --bg-light: #f4f4f4;
+      --bg-dark: #121212;
+      --card-light: #ffffff;
+      --card-dark: #1e1e1e;
+      --text-light: #333333;
+      --text-dark: #e0e0e0;
+      --border: #e0e0e0;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: var(--bg-dark);
+        --card: var(--card-dark);
+        --text: var(--text-dark);
+        --input-bg: #2d2d2d;
+        --border-focused: var(--primary);
+      }
+    }
+
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: var(--bg-light);
+        --card: var(--card-light);
+        --text: var(--text-light);
+        --input-bg: #f5f5f5;
+        --border-focused: var(--primary);
+      }
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      padding: 16px;
+      transition: background-color 0.3s ease;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 440px;
+      padding: 32px;
+      background: var(--card);
+      border-radius: 20px;
+      box-shadow: 0 12px 24px rgba(0, 0, 0, 0.1);
+      transition: all 0.5s ease;
+    }
+
+    h1 {
+      font-size: 1.75rem;
+      font-weight: 700;
+      color: var(--primary);
+      text-align: center;
+      margin-bottom: 8px;
+    }
+
+    .subtitle {
+      font-size: 0.95rem;
+      color: #666;
+      text-align: center;
+      margin-bottom: 28px;
+    }
+
+    .otp-container {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      margin-bottom: 24px;
+    }
+
+    .otp-input {
+      width: 56px;
+      height: 56px;
+      text-align: center;
+      font-size: 22px;
+      font-weight: bold;
+      border: 1.5px solid #e0e0e0;
+      border-radius: 14px;
+      background: var(--input-bg);
+      transition: all 0.3s ease;
+      outline: none;
+      opacity: 0;
+      transform: translateY(30px);
+    }
+
+    .otp-input:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2.5px rgba(25, 118, 210, 0.2);
+    }
+
+    .timer {
+      text-align: center;
+      font-weight: 600;
+      font-size: 1rem;
+      margin-bottom: 16px;
+      transition: color 0.3s ease;
+    }
+
+    .paste-btn {
+      display: block;
+      margin: 0 auto 12px;
+      padding: 12px 16px;
+      background: var(--success);
+      color: white;
+      border: none;
+      border-radius: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.3s ease;
+    }
+
+    .paste-btn:hover {
+      background: #43a047;
+      transform: translateY(-1px);
+    }
+
+    .resend-btn {
+      display: block;
+      margin: 0 auto 20px;
+      background: none;
+      border: none;
+      color: var(--primary);
+      font-size: 0.95rem;
+      font-weight: 500;
+      text-decoration: underline;
+      cursor: pointer;
+      opacity: 0.7;
+    }
+
+    .resend-btn:disabled {
+      color: #999;
+      text-decoration: none;
+      cursor: not-allowed;
+    }
+
+    .message {
+      text-align: center;
+      font-weight: bold;
+      font-size: 1rem;
+      min-height: 24px;
+      opacity: 0;
+      transition: all 0.3s ease;
+    }
+
+    .message.show {
+      opacity: 1;
+    }
+
+    .debug-otp {
+      margin-top: 20px;
+      padding: 8px 12px;
+      background: rgba(156, 39, 176, 0.1);
+      border: 1px solid rgba(156, 39, 176, 0.3);
+      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: 'Courier New', monospace;
+      font-weight: bold;
+      color: #9c27b0;
+      cursor: pointer;
+      user-select: all;
+    }
+
+    .loader {
+      width: 36px;
+      height: 36px;
+      border: 3px solid #e0e0e0;
+      border-top: 3px solid var(--primary);
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+      margin: 0 auto 36px;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    @keyframes waveIn {
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @keyframes scaleIn {
+      to {
+        transform: scale(1);
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container" id="app">
+    <h1>Verify Your Identity</h1>
+    <p class="subtitle">Enter the 6-digit code sent to your phone or email.</p>
+
+    <div class="otp-container" id="otpFields"></div>
+
+    <div id="loader" class="loader" style="display: none;"></div>
+
+    <div class="timer" id="timer">Expires in: 30 seconds</div>
+
+    <button id="pasteBtn" class="paste-btn" style="display: none;">
+      <span>📋</span> Paste from Clipboard
+    </button>
+
+    <button id="resendBtn" class="resend-btn" disabled>Resend Code</button>
+
+    <div id="message" class="message"></div>
+
+    <div id="debugOTP" class="debug-otp" style="display: none;"></div>
+  </div>
+
+  <script>
+    // === State ===
+    let generatedOTP = '';
+    let countdown = 30;
+    let timer = null;
+    let clipboardTimer = null;
+    let clipboardOTP = null;
+    let isLoading = false;
+    let isResendEnabled = false;
+    let inputs = [];
+    let isDebug = false;
+
+    // === DOM Elements ===
+    const app = document.getElementById('app');
+    const otpFields = document.getElementById('otpFields');
+    const loader = document.getElementById('loader');
+    const timerEl = document.getElementById('timer');
+    const pasteBtn = document.getElementById('pasteBtn');
+    const resendBtn = document.getElementById('resendBtn');
+    const messageEl = document.getElementById('message');
+    const debugOTP = document.getElementById('debugOTP');
+
+    // === Init ===
+    document.addEventListener('DOMContentLoaded', () => {
+      generateOTP();
+      createOTPInputs();
+      startCountdown();
+      simulateEmailAutoFill();
+      startClipboardMonitoring();
+      checkClipboard();
+      if (window.location.hostname === 'localhost') isDebug = true;
+    });
+
+    // === OTP Generation ===
+    function generateOTP() {
+      generatedOTP = Array.from({length: 6}, () => Math.floor(Math.random() * 10)).join('');
+      console.log('Generated OTP:', generatedOTP);
+      if (isDebug) {
+        debugOTP.textContent = `OTP: ${generatedOTP} (Click to copy)`;
+        debugOTP.style.display = 'inline-flex';
+        debugOTP.onclick = () => {
+          navigator.clipboard.writeText(generatedOTP);
+          showMessage('OTP copied!', 'success');
+        };
+      }
+      waveAnimation();
+    }
+
+    // === Create OTP Inputs ===
+    function createOTPInputs() {
+      otpFields.innerHTML = '';
+      inputs = [];
+      for (let i = 0; i < 6; i++) {
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.maxLength = 1;
+        input.className = 'otp-input';
+        input.dataset.index = i;
+        input.setAttribute('aria-label', `OTP digit ${i + 1}`);
+        input.addEventListener('input', handleInput);
+        input.addEventListener('keydown', handleKeydown);
+        input.addEventListener('paste', handlePaste);
+        otpFields.appendChild(input);
+        inputs.push(input);
+      }
+    }
+
+    // === Wave Animation ===
+    function waveAnimation() {
+      inputs.forEach((input, i) => {
+        setTimeout(() => {
+          input.style.animation = `waveIn 0.6s ease-out forwards`;
+          input.style.animationDelay = `${i * 0.1}s`;
+        }, 100);
+      });
+    }
+
+    // === Input Handling ===
+    function handleInput(e) {
+      const value = e.target.value;
+      const index = parseInt(e.target.dataset.index);
+
+      if (/^\d$/.test(value)) {
+        e.target.value = value;
+        scaleAnimation(e.target, true);
+        if (index < 5) {
+          inputs[index + 1].focus();
+        } else {
+          e.target.blur();
+        }
+      } else {
+        e.target.value = '';
+      }
+      validateOTP();
+    }
+
+    function handleKeydown(e) {
+      const index = parseInt(e.target.dataset.index);
+      if (e.key === 'Backspace' && !e.target.value && index > 0) {
+        inputs[index - 1].focus();
+        inputs[index - 1].value = '';
+        scaleAnimation(inputs[index - 1], false);
+      }
+    }
+
+    function handlePaste(e) {
+      e.preventDefault();
+      const paste = (e.clipboardData || window.clipboardData).getData('text').trim();
+      if (/^\d{6}$/.test(paste)) {
+        simulateAutoFill(paste);
+      }
+    }
+
+    function scaleAnimation(el, forward) {
+      el.style.transform = forward ? 'scale(1.15)' : 'scale(1)';
+      setTimeout(() => {
+        el.style.transform = '';
+      }, 300);
+    }
+
+    // === Validation ===
+    function validateOTP() {
+      setTimeout(() => {
+        const entered = inputs.map(i => i.value).join('');
+        if (entered.length !== 6) {
+          clearMessage();
+          return;
+        }
+
+        const isValid = entered === generatedOTP;
+        showMessage(isValid ? 'OTP Verified Successfully!' : 'Invalid OTP. Please try again.', isValid ? 'success' : 'error');
+
+        if (isValid) {
+          vibrate(200);
+          setTimeout(() => {
+            confetti({
+              particleCount: 50,
+              spread: 70,
+              origin: { y: 0.6 }
+            });
+            vibrate(500);
+          }, 400);
+        } else {
+          vibrate(100);
+        }
+      }, 300);
+    }
+
+    // === Auto-Fill Simulation ===
+    async function simulateAutoFill(code) {
+      if (isLoading) return;
+      isLoading = true;
+      loader.style.display = 'block';
+
+      await sleep(800);
+      loader.style.display = 'none';
+      isLoading = false;
+
+      for (let i = 0; i < 6; i++) {
+        await sleep(100);
+        inputs[i].value = code[i];
+        scaleAnimation(inputs[i], true);
+      }
+      validateOTP();
+    }
+
+    function simulateEmailAutoFill() {
+      setTimeout(() => simulateAutoFill(generatedOTP), 3000);
+    }
+
+    // === Clipboard Monitoring ===
+    function startClipboardMonitoring() {
+      clipboardTimer = setInterval(checkClipboard, 2000);
+    }
+
+    async function checkClipboard() {
+      try {
+        const text = await navigator.clipboard.readText();
+        if (/^\d{6}$/.test(text) && text !== clipboardOTP) {
+          clipboardOTP = text;
+          pasteBtn.style.display = 'flex';
+          vibrate(50);
+        }
+      } catch (err) {
+        // Clipboard API not supported or permission denied
+      }
+    }
+
+    pasteBtn.onclick = () => {
+      if (clipboardOTP) {
+        simulateAutoFill(clipboardOTP);
+        clipboardOTP = null;
+        pasteBtn.style.display = 'none';
+      }
+    };
+
+    // === Timer ===
+    function startCountdown() {
+      countdown = 30;
+      isResendEnabled = false;
+      resendBtn.disabled = true;
+      updateTimer();
+
+      timer = setInterval(() => {
+        countdown--;
+        updateTimer();
+        if (countdown <= 0) {
+          clearInterval(timer);
+          isResendEnabled = true;
+          resendBtn.disabled = false;
+        }
+      }, 1000);
+    }
+
+    function updateTimer() {
+      const color = countdown <= 10 ? 'var(--error)' : countdown <= 20 ? 'var(--warning)' : '#666';
+      timerEl.style.color = color;
+      timerEl.textContent = `Expires in: ${countdown} seconds`;
+    }
+
+    // === Resend ===
+    resendBtn.onclick = () => {
+      if (!isResendEnabled) return;
+      generateOTP();
+      startCountdown();
+      vibrate(300);
+    };
+
+    // === Utils ===
+    function sleep(ms) {
+      return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    function showMessage(text, type) {
+      messageEl.textContent = text;
+      messageEl.style.color = type === 'success' ? 'var(--success)' : 'var(--error)';
+      messageEl.classList.add('show');
+    }
+
+    function clearMessage() {
+      messageEl.classList.remove('show');
+    }
+
+    function vibrate(ms) {
+      if (navigator.vibrate) navigator.vibrate(ms);
+    }
+  </script>
+</body>
+</html>
